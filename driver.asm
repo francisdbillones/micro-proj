@@ -10,51 +10,118 @@ RTI_ACK        EQU   $40
 SECOND_PERIOD  EQU   244
 COMP_PERIODS   EQU   7
 COMPENSATION   EQU   1
+MS_LIMIT       EQU   60
+HRS_LIMIT      EQU   24
+DIG_RIGHT      EQU   $80
+SEG_BLANK      EQU   $7F
 
-STARTING_TIME     EQU   $00A0
-RUNNING_SECS      EQU   $00A1
-TICKS             EQU   $00A3
-SECOND_PERIODS    EQU   $00A4
+VARS           EQU   $00C4
+
+INTRVL_ONE        EQU   488
+INTRVL_TWO        EQU   549
+INTRVL_THREE      EQU   1038
+INTRVL_FOUR       EQU   1099
+INTRVL_FIVE       EQU   1587
+INTRVL_SIX        EQU   1831
+
+         ORG   VARS
+TICKS          RMB   1
+SECOND_PERIODS RMB   1
+HRS            RMB   1
+MINS           RMB   1
+SECS           RMB   1
+DISP_TICKS     RMB   2
 
          ORG   PROG
 START    LDS   #STACK
-         CLR   STARTING_TIME
-         LDX   #$0000
-         STX   RUNNING_SECS
          LDAA  #SECOND_PERIOD
          STAA  TICKS
          LDAA  #COMP_PERIODS
          STAA  SECOND_PERIODS
-         LDAA  #$FF
-         STAA  PORTB
-         STAA  DDRC
+         CLRA
+         STAA  HRS
+         STAA  MINS
+         STAA  SECS
          LDAA  #RTI_ACK
          STAA  TFLG2
-         LDAA  #$00
-         STAA  PACTL
-         LDAA  #RTI_ACK
          STAA  TMSK2
          CLI
-AGAIN    NOP
-         BRA   AGAIN
+AGAIN    BRA   AGAIN
 
 RTI_ISR  LDAA  #RTI_ACK
          STAA  TFLG2
+         LDX   DISP_TICKS
+         INX   
+         STX   DISP_TICKS
+         BSR   DISPLAY
          DEC   TICKS
          BNE   INTRET
          DEC   SECOND_PERIODS
          BNE   PERIOD
-         LDAA  #COMP_PERIODS
+         LDAA  #COMP_PERIODS+1
          STAA  SECOND_PERIODS
          LDAA  #COMPENSATION
          STAA  TICKS
          RTI
-PERIOD   LDX   RUNNING_SECS
-         INX
-         STX   RUNNING_SECS
+PERIOD   BSR   INC_TIME
          LDAA  #SECOND_PERIOD
          STAA  TICKS
 INTRET   RTI
+
+
+INC_TIME LDX   #SECS
+ITLOOP   INC   0,X
+         LDAA  0,X
+         CPX   #HRS
+         BEQ   HOURS
+         CMPA  #MS_LIMIT
+         BLO   OK
+         CLR   0,X
+         DEX
+         BRA   ITLOOP
+HOURS    CMPA  #HRS_LIMIT
+         BLO   OK
+         CLR   0,X
+OK       RTS
+
+DISPLAY  LDAB  HRS
+         CPX   #INTRVL_ONE
+         BLO   SHOWVAL
+         CPX   #INTRVL_TWO
+         BLO   SHOWNOP
+         LDAB  MINS
+         CPX   #INTRVL_THREE
+         BLO   SHOWVAL
+         CPX   #INTRVL_FOUR
+         BLO   SHOWNOP
+         LDAB  SECS
+         CPX   #INTRVL_FIVE
+         BLO   SHOWVAL
+         CPX   #INTRVL_SIX
+         BLO   SHOWNOP
+         CLR   DISP_TICKS
+         CLR   DISP_TICKS+1
+         RTS
+
+SHOWVAL  CLRA
+         LDX   #10
+         IDIV
+         LDAA  DISP_TICKS+1
+         LSRA
+         LDAA  #DIG_RIGHT
+         BCC   LOOKUP
+         XGDX
+LOOKUP   LDX   #SEGTAB
+         ABX
+         ORAA  0,X
+         STAA  PORTB
+         RTS
+
+SHOWNOP  LDAA  #SEG_BLANK
+         STAA  PORTB
+         RTS
+
+SEGTAB   FCB   $08,$6D,$42,$44,$25,$14,$10,$4D,$00,$04
 
          ORG   INTVEC
          JMP   RTI_ISR
