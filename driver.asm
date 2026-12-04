@@ -41,7 +41,7 @@ START    LDS   #STACK
          STAA  HRS
          LDAA  #34
          STAA  MINS
-         LDAA  #56
+         LDAA  #52
          STAA  SECS
          CLRA
          STAA  DISP_TICKS
