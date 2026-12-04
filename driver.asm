@@ -37,10 +37,13 @@ START    LDS   #STACK
          STAA  TICKS
          LDAA  #COMP_PERIODS
          STAA  SECOND_PERIODS
-         CLRA
+         LDAA  #12
          STAA  HRS
+         LDAA  #34
          STAA  MINS
+         LDAA  #56
          STAA  SECS
+         CLRA
          STAA  DISP_TICKS
          STAA  DISP_TICKS+1
          LDAA  #RTI_ACK
